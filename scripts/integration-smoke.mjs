@@ -2,6 +2,7 @@ import { access, appendFile, mkdtemp, readFile, rm } from 'node:fs/promises';
 import { spawnSync } from 'node:child_process';
 import os from 'node:os';
 import path from 'node:path';
+import { resolveMemlogScript } from './runtime-paths.mjs';
 
 const repoRoot = process.cwd();
 const pluginRoot = path.join(repoRoot, 'plugins', 'bmad-method');
@@ -75,7 +76,6 @@ async function render(skillName) {
 async function exercisePmRuntime() {
   const pmSkill = path.join(skillsRoot, 'bmad-agent-pm');
   const resolveCustomization = path.join(projectRoot, '_bmad', 'scripts', 'resolve_customization.py');
-  const memlog = path.join(projectRoot, '_bmad', 'scripts', 'memlog.py');
 
   const customization = run(
     'uv',
@@ -86,8 +86,11 @@ async function exercisePmRuntime() {
   if (!parsed || typeof parsed !== 'object') {
     throw new Error('PM customization did not resolve to an object');
   }
+}
 
-  const workspace = path.join(projectRoot, '_bmad-output', 'smoke-pm');
+async function exerciseMemlogRuntime() {
+  const memlog = await resolveMemlogScript(skillsRoot, projectRoot);
+  const workspace = path.join(projectRoot, '_bmad-output', 'smoke-memlog');
   run('uv', ['run', '--no-cache', memlog, 'init', '--workspace', workspace, '--field', 'topic=smoke'], 'init memlog');
   run(
     'uv',
@@ -128,13 +131,14 @@ try {
     throw new Error('Bootstrap overwrote existing BMAD project configuration');
   }
 
-  // Exercise planning agent customization and shared runtime utilities.
+  // Exercise planning agent customization and the memlog utility in its upstream layout.
   await exercisePmRuntime();
+  await exerciseMemlogRuntime();
 
   // Exercise the rendered implementation path used by bmad-build.
   await render('bmad-build');
 
-  console.log('Integration smoke passed: bootstrap, config preservation, PM runtime, build render');
+  console.log('Integration smoke passed: bootstrap, config preservation, PM runtime, memlog, build render');
 } finally {
   await rm(projectRoot, { recursive: true, force: true });
 }
