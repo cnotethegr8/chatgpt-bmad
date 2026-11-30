@@ -1,29 +1,40 @@
-# The ticket tree
+---
+title: "The Fractal Ticket Tree"
+when: "Fractal tree (program/init/epic), tickets.toml, stories"
+tags: [ticket-tree, tickets-toml, refined-stories, containers, program, initiative, epic, backlog, pre-tickets]
+related: [method/ticketing-setup, method/altitudes, method/artifact-lifetime]
+---
 
-Sofia (`bmad-agent-po`) plans and tracks work in one tree. An initiative holds epics; each epic's `tickets.toml` holds ordered entries with ids, coverage, prerequisites, and verification. Build an entry directly. A review, a refinement, or tracker publishing adds a leaf file. Standalone stories and bugs can be direct build intent or backlog leaves.
+# The Fractal Ticket Tree
 
-Each container keeps its own file, `.memlog.md`, other skills' run folders and the retrospective at the top of its folder, and its breakdown in a `tickets/` folder inside it:
+Sofia (`bmad-agent-po`) tracks work in one fractal tree under `{output_folder}/`. Top-level containers start at `program-*`, `initiative-*`, or standalone `epic-*`, with child containers and story breakdowns nested under `tickets/`.
 
+```text
+{output_folder}/
+  program-<slug>/                      # optional Altitude 0
+    program-<slug>.md
+    prd-program-<slug>/, arch-enterprise-<slug>/
+    tickets/
+      tickets.toml                     # [[initiative]] entries (INIT-01..)
+      initiative-<slug>/               # Altitude 1 (or top-level)
+        initiative-<slug>.md
+        prd-<slug>/, ux-system-<slug>/, arch-spine-<slug>/
+        tickets/
+          tickets.toml                 # [[epic]] entries (E01..)
+          epic-<slug>/                 # Altitude 2 (or top-level)
+            epic-<slug>.md
+            prd-epic-<slug>/, ux-epic-<slug>/, arch-epic-<slug>/
+            epic-<slug>-retrospective.md
+            tickets/
+              tickets.toml             # 1-2 sentence [[entry]] items
+              story-<slug>.md          # Refined Story (inception or pickup)
+              story-<slug>-plan.md     # local build plan
+  backlog/                             # standalone leaves and plans
 ```
-{output_folder}/initiative-<slug>/
-  initiative-<slug>.md
-  prd-<slug>/, ux-<slug>/, architecture-<slug>/
-  tickets/
-    tickets.toml                  # the epics in build order
-    epic-<slug>/
-      epic-<slug>.md
-      ux-<slug>/                  # a run on the epic
-      epic-<slug>-retrospective.md
-      tickets/
-        tickets.toml              # the entries in build order
-        story-<slug>-plan.md
-{output_folder}/backlog/          # standalone leaves and plans, no tickets/ folder
-```
 
-A tree in the earlier layout, with `tickets.toml` and epic folders directly in the initiative folder, makes `tickets.py` stop with an error naming `bmad migrate`: run `bmad migrate method` to move it.
+A pre-`tickets/` layout (`tickets.toml` beside the container file) triggers a `tickets.py` error pointing to `bmad migrate method`.
 
-Slicing writes each epic thin, with `refined: false`; refining it is its own stage before its stories are planned (`help/planning-skills.md`). Work bigger than one initiative gets a parent initiative whose breakdown lists child initiatives instead of epics.
+## Rules
 
-Plans own status and baseline evidence and stay local on every store. Build stops at `built`; the user or orchestrator marks `done`. Code review appends dated findings to the plan without changing status. Retrospective writes `epic-<slug>-retrospective.md` directly in the epic, proposing action items without creating tickets or closing it. Keep completed plans as live state and historical evidence.
-
-Use `help/ticketing-setup.md` for setup and `help/unattended-builds.md` for explicit Build Auto dispatch. Tracker stores remain lightly tested.
+- **Thin epics (`refined: false`):** Slicing creates thin epic stubs; Sofia refines each epic at Epic Inception before slicing stories (epics lacking `refined` count as refined).
+- **Entries vs. Refined Stories vs. Plans:** `tickets.toml` entries stay 1–2 outcome sentences (`verify`, `covers`, UX/arch refs). Sofia writes `story-<slug>.md` (`E0X-FR-xx` Given/When/Then functional + measurement ACs) at inception by default, or leaves `refine = true` for pickup when asked. `story-<slug>-plan.md` stays local (`built` → human/orchestrator `done`).

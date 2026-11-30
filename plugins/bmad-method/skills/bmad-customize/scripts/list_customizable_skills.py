@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 # /// script
 # requires-python = ">=3.11"
+# dependencies = ["pyyaml>=6.0.2,<7"]
 # ///
 """Enumerate customizable BMad skills installed alongside this one.
 
@@ -30,15 +31,18 @@ from __future__ import annotations
 
 import argparse
 import json
-import re
 import sys
 import tomllib
 from pathlib import Path
 
+sys.dont_write_bytecode = True  # Keep cache files out of the installed scripts tree.
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+import frontmatter  # noqa: E402
+
 # Top-level TOML blocks that indicate a customization surface.
 SURFACE_KEYS = ("agent", "workflow")
-
-FRONTMATTER_RE = re.compile(r"^---\s*\n(.*?)\n---\s*\n", re.DOTALL)
+RESERVED_CUSTOM_FILES: frozenset[str] = frozenset({"config.toml", "config.user.toml", "bmad-state.user.toml"})
 
 
 def default_skills_root() -> Path:
@@ -63,18 +67,12 @@ def read_frontmatter_description(skill_md: Path) -> str:
         text = skill_md.read_text(encoding="utf-8")
     except (OSError, UnicodeDecodeError):
         return ""
-    m = FRONTMATTER_RE.match(text)
-    if not m:
+    try:
+        meta = frontmatter.load(frontmatter.split(text)[0])
+    except ValueError:
         return ""
-    for line in m.group(1).splitlines():
-        stripped = line.strip()
-        if stripped.startswith("description:"):
-            value = stripped[len("description:") :].strip()
-            # Strip surrounding quotes if present.
-            if (value.startswith("'") and value.endswith("'")) or (value.startswith('"') and value.endswith('"')):
-                value = value[1:-1]
-            return value
-    return ""
+    description = meta.get("description", "")
+    return description.rstrip("\n") if isinstance(description, str) else ""  # a block's final newline is not part of it
 
 
 def load_customize(toml_path: Path) -> dict | None:
@@ -123,16 +121,18 @@ def scan_skills(
             seen_names.add(skill_name)
 
             description = read_frontmatter_description(skill_dir / "SKILL.md")
-            team_override = custom_dir / f"{skill_name}.toml"
-            user_override = custom_dir / f"{skill_name}.user.toml"
+            team_name = f"{skill_name}.toml"
+            user_name = f"{skill_name}.user.toml"
+            team_override = custom_dir / team_name
+            user_override = custom_dir / user_name
 
             entry_base = {
                 "name": skill_name,
                 "install_path": str(skill_dir),
                 "skills_root": str(root),
                 "description": description,
-                "has_team_override": team_override.is_file(),
-                "has_user_override": user_override.is_file(),
+                "has_team_override": team_name not in RESERVED_CUSTOM_FILES and team_override.is_file(),
+                "has_user_override": user_name not in RESERVED_CUSTOM_FILES and user_override.is_file(),
                 "team_override_path": str(team_override),
                 "user_override_path": str(user_override),
             }
@@ -221,6 +221,6 @@ def main(argv: list[str]) -> int:
 if __name__ == "__main__":
     if sys.platform == "win32":
         # Piped output on Windows defaults to a legacy code page, not UTF-8.
-        sys.stdout.reconfigure(encoding="utf-8")
-        sys.stderr.reconfigure(encoding="utf-8")
+        sys.stdout.reconfigure(encoding="utf-8", errors=getattr(sys.stdout, "errors", None) or "strict")
+        sys.stderr.reconfigure(encoding="utf-8", errors=getattr(sys.stderr, "errors", None) or "strict")
     sys.exit(main(sys.argv[1:]))
