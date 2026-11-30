@@ -16,7 +16,7 @@ import shutil
 import stat
 import sys
 import tomllib
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from datetime import date, time
 from pathlib import Path
 from typing import Any
@@ -28,9 +28,16 @@ sys.dont_write_bytecode = True
 
 from config_utils import (  # noqa: E402
     ConfigError,
-    load_central_config,
-    load_customization,
+    apply_worktree_path_fallbacks,
+    central_config_layers_for_roots,
+    discover_default_skill_roots,
+    find_bmad_roots,
+    find_project_root,
+    is_path_field,
+    load_customization_for_roots,
     load_toml,
+    merge_layers,
+    resolve_worktree_path_fallback,
     structural_merge,
 )
 
@@ -116,20 +123,30 @@ def _leaf_paths(table: dict[str, Any], prefix: str = "") -> set[str]:
 
 def _declares(defaults: dict[str, Any], path: str) -> bool:
     node: Any = defaults
-    for part in path.split("."):
-        if not isinstance(node, dict) or part not in node:
+    parts = path.split(".")
+    for index, part in enumerate(parts):
+        if not isinstance(node, dict):
+            return False
+        if index > 0 and len(node) == 0:
+            # Open subtable in customize.toml (an empty `{}` table): allow user-defined keys below it.
+            return True
+        if part not in node:
             return False
         node = node[part]
     return True
 
 
-def _check_persistent_layers(project_root: Path, skill_dir: Path, defaults: dict[str, Any] | None) -> None:
+def _check_persistent_layers(
+    project_roots: Iterable[Path] | Path, skill_dir: Path, defaults: dict[str, Any] | None
+) -> None:
     """A persistent override may only set keys the skill declares; a stale or misspelled key halts."""
-    custom_dir = project_root / "_bmad" / "custom"
-    for layer in (custom_dir / f"{skill_dir.name}.toml", custom_dir / f"{skill_dir.name}.user.toml"):
-        undeclared = sorted(path for path in _leaf_paths(load_toml(layer)) if not _declares(defaults or {}, path))
-        if undeclared:
-            raise RenderError(f"{layer} sets keys {skill_dir.name} does not declare: {', '.join(undeclared)}")
+    roots = (project_roots,) if isinstance(project_roots, Path) else tuple(project_roots)
+    for root in roots:
+        custom_dir = root / "_bmad" / "custom"
+        for layer in (custom_dir / f"{skill_dir.name}.toml", custom_dir / f"{skill_dir.name}.user.toml"):
+            undeclared = sorted(path for path in _leaf_paths(load_toml(layer)) if not _declares(defaults or {}, path))
+            if undeclared:
+                raise RenderError(f"{layer} sets keys {skill_dir.name} does not declare: {', '.join(undeclared)}")
 
 
 def _lookup(data: dict[str, Any], dotted_path: str, label: str) -> Any:
@@ -246,8 +263,12 @@ def _load_assets(skill_dir: Path) -> dict[str, bytes]:
     return assets
 
 
-def _resolve_config_value(value: Any, label: str, project_root: Path) -> str:
+def _resolve_config_value(value: Any, label: str, project_root: Path, *, is_path: bool = False) -> str:
     text = _require_string(value, label)
+    if is_path:
+        fallback = resolve_worktree_path_fallback(text, project_root)
+        if fallback is not None:
+            return fallback.as_posix()
     if "{project-root}" not in text:
         return text
     resolved = text.replace("{project-root}", project_root.as_posix())
@@ -256,15 +277,21 @@ def _resolve_config_value(value: Any, label: str, project_root: Path) -> str:
     return resolved
 
 
-def _find_config_values(data: Any, key: str, prefix: str = "") -> list[tuple[str, Any]]:
-    matches: list[tuple[str, Any]] = []
+def _find_config_values(
+    data: Any,
+    key: str,
+    prefix: str = "",
+    parts: tuple[str, ...] = (),
+) -> list[tuple[str, tuple[str, ...], Any, dict[str, Any]]]:
+    matches: list[tuple[str, tuple[str, ...], Any, dict[str, Any]]] = []
     if not isinstance(data, dict):
         return matches
     for name, value in data.items():
         path = f"{prefix}.{name}" if prefix else name
+        child_parts = (*parts, name)
         if name == key and not isinstance(value, (dict, list)):
-            matches.append((path, value))
-        matches.extend(_find_config_values(value, key, path))
+            matches.append((path, child_parts, value, data))
+        matches.extend(_find_config_values(value, key, path, child_parts))
     return matches
 
 
@@ -273,11 +300,16 @@ def _resolve_short_config(central: dict[str, Any], key: str, project_root: Path)
     if not matches:
         raise RenderError(f"missing config value `{key}`")
     # Equal values in several modules are one value; the type keeps `true` and `1` apart.
-    if len({(type(value), value) for _, value in matches}) > 1:
-        paths = ", ".join(path for path, _ in matches)
+    if len({(type(value), value) for _, _, value, _ in matches}) > 1:
+        paths = ", ".join(path for path, _, _, _ in matches)
         raise RenderError(f"ambiguous config value `{key}` found at: {paths}")
-    path, value = matches[0]
-    return path, _resolve_config_value(value, f"config.{path}", project_root)
+    path, path_parts, value, parent_table = matches[0]
+    return path, _resolve_config_value(
+        value,
+        f"config.{path}",
+        project_root,
+        is_path=is_path_field(path_parts, parent_table),
+    )
 
 
 def _format_markdown_list(items: list[str]) -> str:
@@ -405,11 +437,19 @@ class _Table:
 class _ConfigTable(_Table):
     """`config.key` looks up a scalar anywhere in the central config (equal copies resolve; differing copies halt); `config.a.b.c` is a path."""
 
-    def __init__(self, central: dict[str, Any], table: dict[str, Any], path: str, ctx: _RenderContext) -> None:
+    def __init__(
+        self,
+        central: dict[str, Any],
+        table: dict[str, Any],
+        path: str,
+        ctx: _RenderContext,
+        parts: tuple[str, ...] = (),
+    ) -> None:
         super().__init__(path)
         self._central = central
         self._table = table
         self._ctx = ctx
+        self._parts = parts
 
     def _resolve(self, name: str) -> Any:
         if self._path == "config" and name not in self._table:
@@ -420,9 +460,15 @@ class _ConfigTable(_Table):
         if name not in self._table:
             raise RenderError(f"missing config value `{label.removeprefix('config.')}`")
         value = self._table[name]
+        child_parts = (*self._parts, name)
         if isinstance(value, dict):
-            return _ConfigTable(self._central, value, label, self._ctx)
-        resolved = _resolve_config_value(value, label, self._ctx.project_root)
+            return _ConfigTable(self._central, value, label, self._ctx, child_parts)
+        resolved = _resolve_config_value(
+            value,
+            label,
+            self._ctx.project_root,
+            is_path=is_path_field(child_parts, self._table),
+        )
         self._ctx.inputs[label] = resolved
         return _Text(resolved, label)
 
@@ -617,39 +663,51 @@ def _publish_dir_mode(path: Path) -> None:
 
 
 def _publish(destination: Path, outputs: dict[str, bytes], manifest: dict[str, Any]) -> None:
-    destination.parent.mkdir(parents=True, exist_ok=True)
-    if destination.exists():
-        _verify_existing(destination, manifest)
-        return
-    # One attempt, not mkdtemp: on Windows, older Pythons' mkdtemp takes "access denied"
-    # for a name collision and tries the next name, some two billion times. The render
-    # would hang in a folder it cannot write to instead of halting.
-    staging = destination.parent / f".staging-{os.urandom(8).hex()}"
-    staging.mkdir(mode=0o700)
     try:
-        for name, content in outputs.items():
-            path = staging / name
-            path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_bytes(content)
-        (staging / "manifest.json").write_bytes(
-            json.dumps(manifest, ensure_ascii=False, indent=2, sort_keys=True, default=_json_scalar).encode("utf-8")
-            + b"\n"
-        )
-        _publish_dir_mode(staging)
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        if destination.exists():
+            _verify_existing(destination, manifest)
+            return
+        # One attempt, not mkdtemp: on Windows, older Pythons' mkdtemp takes "access denied"
+        # for a name collision and tries the next name, some two billion times. The render
+        # would hang in a folder it cannot write to instead of halting.
+        staging = destination.parent / f".staging-{os.urandom(8).hex()}"
+        staging.mkdir(mode=0o700)
         try:
-            os.rename(staging, destination)
-        except OSError:
-            if destination.exists():
-                _verify_existing(destination, manifest)
-            else:
-                raise
-    finally:
-        if staging.exists():
-            shutil.rmtree(staging, ignore_errors=True)
+            for name, content in outputs.items():
+                path = staging / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(content)
+            (staging / "manifest.json").write_bytes(
+                json.dumps(manifest, ensure_ascii=False, indent=2, sort_keys=True, default=_json_scalar).encode("utf-8")
+                + b"\n"
+            )
+            _publish_dir_mode(staging)
+            try:
+                os.rename(staging, destination)
+            except OSError:
+                if destination.exists():
+                    _verify_existing(destination, manifest)
+                else:
+                    raise
+        finally:
+            if staging.exists():
+                shutil.rmtree(staging, ignore_errors=True)
+    except PermissionError as error:
+        raise RenderError(
+            f"permission denied writing render snapshot under {destination.parent}: {error}; "
+            "pass --project-root pointing to a writable project directory or relax sandbox write restrictions"
+        ) from error
 
 
 def render(
-    project_root: Path, skill_dir: Path, *, overrides: Path | None = None, assignments: list[str] | None = None
+    project_root: Path,
+    skill_dir: Path,
+    *,
+    overrides: Path | None = None,
+    assignments: list[str] | None = None,
+    skill_roots: tuple[Path, ...] = (),
+    include_workspace: bool = True,
 ) -> Path:
     project_root = project_root.resolve(strict=True)
     skill_dir = skill_dir.resolve(strict=True)
@@ -658,11 +716,18 @@ def render(
 
     sources = _load_sources(skill_dir)
     assets = _load_assets(skill_dir)
-    central = load_central_config(project_root)
+    roots = (project_root,) if not include_workspace else (find_bmad_roots(project_root) or (project_root,))
+    effective_root = roots[-1]
+    discovered = tuple(discover_default_skill_roots(roots)) if not skill_roots else ()
+    effective_skill_roots = tuple(
+        dict.fromkeys((*(root.resolve() for root in skill_roots), *discovered, skill_dir.parent))
+    )
+    central_layers = central_config_layers_for_roots(roots, require_project=True, skill_roots=effective_skill_roots)
+    central = apply_worktree_path_fallbacks(merge_layers(central_layers), effective_root)
     has_customization = bool(overrides is not None or assignments) or (skill_dir / "customize.toml").is_file()
     defaults = load_toml(skill_dir / "customize.toml", required=True) if has_customization else None
-    _check_persistent_layers(project_root, skill_dir, defaults)
-    customization = load_customization(project_root, skill_dir) if has_customization else {}
+    _check_persistent_layers(roots, skill_dir, defaults)
+    customization = load_customization_for_roots(roots, skill_dir) if has_customization else {}
     supplied: set[str] = set()
     if defaults is not None:
         file_layer, command_layer = _invocation_customization(defaults, overrides, assignments or [])
@@ -726,21 +791,21 @@ def render(
     return destination / "workflow.md"
 
 
-def _resolve_project_root(raw: str | None) -> Path:
-    """The explicit `--project-root`, else the project of an installed `_bmad/scripts/` copy, else the nearest
-    folder above the working directory that contains `_bmad/`.
+def _resolve_project_root(raw: str | None, *, include_workspace: bool = True) -> Path:
+    """The explicit `--project-root`, else the nearest folder containing `_bmad/` via cwd walk-up or linked-worktree
+    `commondir`, else the project of an installed `_bmad/scripts/` copy.
 
     `abspath`, not `resolve`: a `_bmad/` linked to a shared runtime still belongs to the project that links it.
     """
     if raw is not None:
         return Path(raw)
-    scripts = Path(os.path.abspath(__file__)).parent
-    if scripts.name == "scripts" and scripts.parent.name == "_bmad":
-        return scripts.parent.parent
-    cwd = Path.cwd()
-    for candidate in (cwd, *cwd.parents):
-        if (candidate / "_bmad").is_dir():
-            return candidate
+    found = find_project_root(include_workspace=include_workspace)
+    if found is not None:
+        return found
+    if include_workspace:
+        scripts = Path(os.path.abspath(__file__)).parent
+        if scripts.name == "scripts" and scripts.parent.name == "_bmad":
+            return scripts.parent.parent
     raise RenderError("project root not found; pass --project-root pointing to the folder containing _bmad/")
 
 
@@ -842,7 +907,7 @@ def main() -> int:
     parser.add_argument(
         "--project-root",
         default=None,
-        help="project root containing _bmad/ (inferred from script location or cwd when omitted)",
+        help="project root containing _bmad/ (inferred from cwd, linked worktree, or script location when omitted)",
     )
     parser.add_argument("--skill", required=True)
     parser.add_argument(
@@ -860,6 +925,11 @@ def main() -> int:
         default=[],
         help="a skills root the host has active, in precedence order, project roots first (repeatable)",
     )
+    parser.add_argument(
+        "--no-workspace",
+        action="store_true",
+        help="read only the resolved repo's own _bmad/ root without inheriting an outer workspace root",
+    )
     reconfigure = getattr(sys.stdout, "reconfigure", None)
     if reconfigure is not None:
         reconfigure(encoding="utf-8", errors=getattr(sys.stdout, "errors", None) or "strict")
@@ -873,11 +943,19 @@ def main() -> int:
                     f"this skill requires render_skill.py version {args.require_version}, "
                     f"but this project has version {RENDERER_VERSION}; update the bmad skill, then run bmad setup in this project"
                 )
-        project_root = _resolve_project_root(args.project_root)
+        include_workspace = not args.no_workspace
+        project_root = _resolve_project_root(args.project_root, include_workspace=include_workspace)
         roots = tuple(args.root)
         skill_dir = _resolve_skill_dir(args.skill, project_root, roots)
         report_owed_setup(skill_dir.resolve(), project_root.resolve(), roots)
-        entry = render(project_root, skill_dir, overrides=args.overrides, assignments=args.assignments)
+        entry = render(
+            project_root,
+            skill_dir,
+            overrides=args.overrides,
+            assignments=args.assignments,
+            skill_roots=roots,
+            include_workspace=include_workspace,
+        )
         # Printed, not named: a file the model is told to read may be read only in part.
         workflow = entry.read_text(encoding="utf-8")
     except (ConfigError, RenderError, OSError, UnicodeError, ValueError) as error:

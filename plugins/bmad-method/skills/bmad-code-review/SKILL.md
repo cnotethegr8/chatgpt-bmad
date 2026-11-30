@@ -16,7 +16,7 @@ This materializes BMAD's shared runtime and neutral default configuration at `{p
 
 Run the following command exactly once without changing the current working directory.
 
-Replace `{project-root}` with the nearest folder containing `_bmad/`, from the working directory upward.
+Replace `{project-root}` with the nearest folder containing `_bmad/`, from the working directory upward (in a linked git worktree, fall back to walking up from the parent of `git rev-parse --path-format=absolute --git-common-dir`).
 Replace `{skill-root}` with the absolute path to this skill's directory.
 
 If the invocation asks for a `quick` or `thorough` review, append `--set workflow.review=<value>` to the command.

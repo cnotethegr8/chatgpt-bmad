@@ -65,18 +65,334 @@ def read_json(path: Path) -> object:
     return json.loads(path.read_text(encoding="utf-8"))
 
 
-def find_project_root(start: Path) -> Path | None:
-    """Nearest ancestor holding `_bmad/`, else the nearest holding `.git`."""
-    git_root = None
-    current = start.resolve()
-    while True:
-        if (current / "_bmad").is_dir():
-            return current
-        if git_root is None and (current / ".git").exists():
-            git_root = current
-        if current.parent == current:
-            return git_root
+def _safe_exists(path: Path) -> bool:
+    try:
+        return path.exists()
+    except OSError:
+        return False
+
+
+def _safe_is_dir(path: Path) -> bool:
+    try:
+        return path.is_dir()
+    except OSError:
+        return False
+
+
+def _safe_is_file(path: Path) -> bool:
+    try:
+        return path.is_file()
+    except OSError:
+        return False
+
+
+def _safe_resolve(path: Path) -> Path | None:
+    try:
+        return path.resolve()
+    except OSError:
+        return None
+
+
+def _first_nonempty_line(path: Path) -> str | None:
+    try:
+        text = path.read_text(encoding="utf-8-sig")
+    except (OSError, UnicodeError):
+        return None
+    return next((line.strip() for line in text.splitlines() if line.strip()), "")
+
+
+def _find_worktree_roots(start: Path) -> tuple[Path, Path] | None:
+    current = _safe_resolve(start)
+    if current is None:
+        return None
+    if _safe_is_file(current):
         current = current.parent
+    for candidate in (current, *current.parents):
+        git_entry = candidate / ".git"
+        if _safe_is_dir(git_entry):
+            return None
+        if not _safe_is_file(git_entry):
+            continue
+        first_line = _first_nonempty_line(git_entry)
+        if not first_line or not first_line.startswith("gitdir:"):
+            continue
+        raw_gitdir = first_line[len("gitdir:") :].strip()
+        if not raw_gitdir:
+            continue
+        gitdir_candidate = Path(raw_gitdir)
+        if not gitdir_candidate.is_absolute():
+            gitdir_candidate = candidate / gitdir_candidate
+        gitdir = _safe_resolve(gitdir_candidate)
+        if gitdir is None:
+            continue
+        commondir_file = gitdir / "commondir"
+        if not _safe_is_file(commondir_file):
+            continue
+        raw_common = _first_nonempty_line(commondir_file)
+        if not raw_common:
+            continue
+        common_candidate = Path(raw_common)
+        if not common_candidate.is_absolute():
+            common_candidate = gitdir / common_candidate
+        common = _safe_resolve(common_candidate)
+        if common is None or not _safe_is_dir(common):
+            continue
+        return candidate, common.parent
+    return None
+
+
+def _find_worktree_main_root(start: Path) -> Path | None:
+    roots = _find_worktree_roots(start)
+    return roots[1] if roots is not None else None
+
+
+def find_project_root(start: Path) -> Path | None:
+    """Nearest ancestor holding `_bmad/` (bounded at a linked worktree root), else nearest `.git`."""
+    current = _safe_resolve(start)
+    if current is None:
+        return None
+    if _safe_is_file(current):
+        current = current.parent
+    wt_roots = _find_worktree_roots(current)
+    wt_root = wt_roots[0] if wt_roots is not None else None
+    git_root: Path | None = None
+    for candidate in (current, *current.parents):
+        if _safe_is_dir(candidate / "_bmad"):
+            return candidate
+        if git_root is None and _safe_exists(candidate / ".git"):
+            git_root = candidate
+        if wt_root is not None and candidate == wt_root:
+            break
+    return git_root
+
+
+def _logical_git_config_lines(text: str) -> list[str]:
+    """Join backslash-continued git-config lines while keeping `#`/`;` comments unjoined."""
+    logical: list[str] = []
+    pending: list[str] = []
+    in_quotes = False
+    for raw_line in text.splitlines():
+        line = raw_line[:-1] if raw_line.endswith("\r") else raw_line
+        in_comment = False
+        escaped_eol = False
+        i = 0
+        n = len(line)
+        while i < n:
+            ch = line[i]
+            if in_quotes:
+                if ch == "\\":
+                    if i + 1 < n:
+                        i += 2
+                        continue
+                    escaped_eol = True
+                    break
+                if ch == '"':
+                    in_quotes = False
+                i += 1
+                continue
+            if ch in ("#", ";"):
+                in_comment = True
+                break
+            if ch == '"':
+                in_quotes = True
+                i += 1
+                continue
+            if ch == "\\":
+                if i + 1 < n:
+                    i += 2
+                    continue
+                escaped_eol = True
+                break
+            i += 1
+        if escaped_eol and not in_comment:
+            pending.append(line[:-1])
+            continue
+        pending.append(line)
+        logical.append("".join(pending))
+        pending.clear()
+        in_quotes = False
+    if pending:
+        logical.append("".join(pending))
+    return logical
+
+
+def _strip_git_config_inline_comment_and_unquote(raw: str) -> str:
+    """Decode a git-config value, preserving quoted spaces and escapes in/outside quotes."""
+    out: list[str] = []
+    escapes = {"n": "\n", "t": "\t", "b": "\b"}
+    in_quotes = False
+    seen_content = False
+    last_significant = 0
+    i = 0
+    n = len(raw)
+    while i < n:
+        ch = raw[i]
+        if in_quotes:
+            if ch == "\\" and i + 1 < n:
+                nxt = raw[i + 1]
+                out.append(escapes.get(nxt, nxt))
+                i += 2
+            elif ch == '"':
+                in_quotes = False
+                i += 1
+            else:
+                out.append(ch)
+                i += 1
+            seen_content = True
+            last_significant = len(out)
+            continue
+        if ch in ("#", ";"):
+            break
+        if ch == '"':
+            in_quotes = True
+            seen_content = True
+            i += 1
+            continue
+        if ch == "\\" and i + 1 < n:
+            nxt = raw[i + 1]
+            out.append(escapes.get(nxt, nxt))
+            seen_content = True
+            last_significant = len(out)
+            i += 2
+            continue
+        if ch in (" ", "\t"):
+            if seen_content:
+                out.append(ch)
+            i += 1
+            continue
+        out.append(ch)
+        seen_content = True
+        last_significant = len(out)
+        i += 1
+    return "".join(out[:last_significant])
+
+
+def _read_raw_git_config_bmad_workspace(config_path: Path) -> str | None:
+    if not _safe_is_file(config_path):
+        return None
+    try:
+        text = config_path.read_text(encoding="utf-8-sig")
+    except (OSError, UnicodeError):
+        return None
+    in_bmad = False
+    found: str | None = None
+    for raw_line in _logical_git_config_lines(text):
+        stripped = raw_line.strip()
+        if not stripped or stripped[0] in ("#", ";"):
+            continue
+        if stripped.startswith("["):
+            end = stripped.find("]")
+            if end == -1:
+                in_bmad = False
+                continue
+            in_bmad = stripped[1:end].strip().lower() == "bmad"
+            remainder = stripped[end + 1 :].strip()
+            if not remainder or remainder[0] in ("#", ";"):
+                continue
+            stripped = remainder
+        if not in_bmad:
+            continue
+        if "=" in stripped:
+            key_part, val_part = stripped.split("=", 1)
+            if key_part.strip().lower() != "workspace":
+                continue
+            found = _strip_git_config_inline_comment_and_unquote(val_part)
+            continue
+        bare_key = stripped.split("#", 1)[0].split(";", 1)[0].strip().lower()
+        if bare_key == "workspace":
+            found = ""
+    return found
+
+
+def _find_git_common_dir(start: Path) -> tuple[Path, Path] | None:
+    current = _safe_resolve(start)
+    if current is None:
+        return None
+    if _safe_is_file(current):
+        current = current.parent
+    for candidate in (current, *current.parents):
+        git_entry = candidate / ".git"
+        if _safe_is_dir(git_entry):
+            resolved_git = _safe_resolve(git_entry)
+            return (candidate, resolved_git) if resolved_git is not None else None
+        if not _safe_is_file(git_entry):
+            continue
+        first_line = _first_nonempty_line(git_entry)
+        if not first_line or not first_line.startswith("gitdir:"):
+            continue
+        raw_gitdir = first_line[len("gitdir:") :].strip()
+        if not raw_gitdir:
+            continue
+        gitdir_candidate = Path(raw_gitdir)
+        if not gitdir_candidate.is_absolute():
+            gitdir_candidate = candidate / gitdir_candidate
+        gitdir = _safe_resolve(gitdir_candidate)
+        if gitdir is None:
+            continue
+        commondir_file = gitdir / "commondir"
+        if _safe_is_file(commondir_file):
+            raw_common = _first_nonempty_line(commondir_file)
+            if not raw_common:
+                continue
+            common_candidate = Path(raw_common)
+            if not common_candidate.is_absolute():
+                common_candidate = gitdir / common_candidate
+            common = _safe_resolve(common_candidate)
+            if common is not None and _safe_is_dir(common):
+                return candidate, common
+            continue
+        if _read_raw_git_config_bmad_workspace(gitdir / "config") is not None:
+            return candidate, gitdir
+    return None
+
+
+def _find_linked_workspace_root(start: Path) -> Path | None:
+    git_info = _find_git_common_dir(start)
+    if git_info is None:
+        return None
+    _repo_root, common_git_dir = git_info
+    raw = _read_raw_git_config_bmad_workspace(common_git_dir / "config")
+    if not raw or "\x00" in raw or "\n" in raw or "\r" in raw:
+        return None
+    candidate = Path(raw)
+    if not candidate.is_absolute():
+        candidate = common_git_dir.parent / candidate
+    resolved = _safe_resolve(candidate)
+    if resolved is None or not _safe_is_dir(resolved):
+        return None
+    if resolved.name == "_bmad":
+        ws_root = resolved.parent
+        bmad_dir = resolved
+    else:
+        ws_root = resolved
+        bmad_dir = ws_root / "_bmad"
+    if not _safe_is_dir(bmad_dir):
+        return None
+    return _safe_resolve(ws_root) or ws_root
+
+
+def find_bmad_root(start: Path) -> Path | None:
+    """Nearest ancestor holding `_bmad/`, walking linked-worktree `commondir` or `bmad.workspace` when absent."""
+    current = _safe_resolve(start)
+    if current is None:
+        return None
+    if _safe_is_file(current):
+        current = current.parent
+    for candidate in (current, *current.parents):
+        if _safe_is_dir(candidate / "_bmad"):
+            return candidate
+    roots = _find_worktree_roots(current)
+    if roots is not None:
+        wt_root, main_root = roots
+        try:
+            rel_sub = current.relative_to(wt_root)
+        except ValueError:
+            rel_sub = Path()
+        search_start = (main_root / rel_sub) if rel_sub.parts else main_root
+        for candidate in (search_start, *search_start.parents):
+            if _safe_is_dir(candidate / "_bmad"):
+                return candidate
+    return _find_linked_workspace_root(current)
 
 
 # --- harness -----------------------------------------------------------------
@@ -114,11 +430,19 @@ def resolve_harness(
         return validate_harness(read_json(explicit)), str(explicit)
     if project_root is None:
         return None, "no project root"
-    resolver = project_root / "_bmad" / "scripts" / "resolve_customization.py"
-    if not resolver.is_file():
+    bmad_root = project_root
+    resolver = bmad_root / "_bmad" / "scripts" / "resolve_customization.py"
+    if not _safe_is_file(resolver):
+        fallback_root = find_bmad_root(project_root)
+        if fallback_root is not None:
+            candidate = fallback_root / "_bmad" / "scripts" / "resolve_customization.py"
+            if _safe_is_file(candidate):
+                bmad_root = fallback_root
+                resolver = candidate
+    if not _safe_is_file(resolver):
         return None, "BMad is not set up in this project; pass --harness"
     key = HARNESSES_KEY if name else HARNESS_KEY
-    argv = [sys.executable, str(resolver), "--skill", str(SKILL_ROOT), "--project-root", str(project_root)]
+    argv = [sys.executable, str(resolver), "--skill", str(SKILL_ROOT), "--project-root", str(bmad_root)]
     proc = subprocess.run([*argv, "--key", key], capture_output=True, text=True)
     if proc.returncode != 0:
         return None, f"customization resolver failed: {proc.stderr.strip()[-300:]}"

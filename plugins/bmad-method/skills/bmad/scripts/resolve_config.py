@@ -6,6 +6,7 @@
 
 import argparse
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -18,7 +19,11 @@ try:
         ARTIFACT_DESTINATION_MODES,
         MODEL_TIERS,
         ConfigError,
-        central_config_layers,
+        apply_worktree_path_fallbacks,
+        central_config_layers_for_roots,
+        check_central_config,
+        find_bmad_roots,
+        find_project_root,
         merge_layers,
         resolve_artifact_destinations,
         resolve_capabilities,
@@ -69,15 +74,34 @@ def write_json_stdout(output) -> None:
     sys.stdout.write(json.dumps(output, indent=2, ensure_ascii=False) + "\n")
 
 
+def _resolve_project_root(raw: str | None, *, include_workspace: bool = True) -> Path | None:
+    if raw:
+        return Path(raw).resolve()
+    found = find_project_root(include_workspace=include_workspace)
+    if found is not None:
+        return found
+    if not include_workspace:
+        return None
+    scripts = Path(os.path.abspath(__file__)).parent
+    if scripts.name == "scripts" and scripts.parent.name == "_bmad":
+        return scripts.parent.parent
+    return None
+
+
 def main() -> int:
-    parser = argparse.ArgumentParser(
-        description="Resolve BMad central config across global (~/.bmad) and project (_bmad) TOML layers."
-    )
+    parser = argparse.ArgumentParser(description="Resolve BMad central config across project (_bmad) TOML layers.")
     parser.add_argument(
         "--project-root",
         "-p",
-        required=True,
-        help="Absolute project root containing _bmad/",
+        default=None,
+        help="Project root containing _bmad/ (auto-discovered from cwd or linked worktree when omitted)",
+    )
+    parser.add_argument(
+        "--root",
+        type=Path,
+        action="append",
+        default=[],
+        help="Active skills root holding installed module defaults (`[bmod.config_defaults]`), repeatable, first wins.",
     )
     parser.add_argument(
         "--key",
@@ -108,7 +132,7 @@ def main() -> int:
     parser.add_argument(
         "--resolve-sources",
         action="store_true",
-        help="Resolve read-in knowledge sources ([core.knowledge_sources.<id>]) across global and project layers.",
+        help="Resolve read-in knowledge sources ([core.knowledge_sources.<id>]) across project config layers.",
     )
     parser.add_argument(
         "--scope",
@@ -160,7 +184,26 @@ def main() -> int:
         action="store_true",
         help='Include entries with mode = "disabled" when using --resolve-sources or --resolve-destinations.',
     )
+    parser.add_argument(
+        "--check",
+        action="store_true",
+        help="Validate _bmad/custom/config*.toml keys and structured blocks against core schema and installed module manifests.",
+    )
+    parser.add_argument(
+        "--no-workspace",
+        action="store_true",
+        help="Read only the resolved repo's own _bmad/ root without inheriting an outer workspace root.",
+    )
     args = parser.parse_args()
+
+    if args.check and (
+        args.key
+        or args.resolve_models
+        or args.resolve_capabilities
+        or args.resolve_sources
+        or args.resolve_destinations
+    ):
+        parser.error("--check cannot be combined with query or resolver flags")
 
     if args.tier and not args.resolve_models:
         parser.error("--tier requires --resolve-models")
@@ -177,11 +220,25 @@ def main() -> int:
     if args.legacy_external_sources == "-" and args.legacy_external_handoffs == "-":
         parser.error("--legacy-external-sources and --legacy-external-handoffs cannot both read from stdin (`-`)")
 
-    project_root = Path(args.project_root).resolve()
     try:
-        layers = central_config_layers(project_root, require_project=True)
+        include_workspace = not args.no_workspace
+        project_root = _resolve_project_root(args.project_root, include_workspace=include_workspace)
+        if project_root is None:
+            sys.stderr.write(
+                "error: project root not found; pass --project-root pointing to the folder containing _bmad/\n"
+            )
+            return 1
+        skill_roots = tuple(root.resolve() for root in args.root) or None
+        roots = (project_root,) if not include_workspace else (find_bmad_roots(project_root) or (project_root,))
+        effective_root = roots[-1]
+        if args.check:
+            report = check_central_config(roots, skill_roots=skill_roots)
+            write_json_stdout(report)
+            return 0 if report["ok"] else 1
+        layers = central_config_layers_for_roots(roots, require_project=True, skill_roots=skill_roots)
         merged = merge_layers(layers)
-    except ConfigError as error:
+        resolved_merged = apply_worktree_path_fallbacks(merged, effective_root)
+    except (ConfigError, OSError) as error:
         sys.stderr.write(f"error: {error}\n")
         return 1
 
@@ -203,7 +260,7 @@ def main() -> int:
             resolved_blocks["knowledge_sources"] = resolve_knowledge_sources(
                 layers,
                 scopes=args.scope or None,
-                project_root=project_root,
+                project_root=effective_root,
                 include_disabled=args.include_disabled,
                 include_general=not args.no_general,
                 legacy_external_sources=legacy_sources,
@@ -217,7 +274,7 @@ def main() -> int:
                 categories=args.for_categories or None,
                 artifact_format=args.artifact_format,
                 modes=args.modes or None,
-                project_root=project_root,
+                project_root=effective_root,
                 include_disabled=args.include_disabled,
                 legacy_external_handoffs=legacy_handoffs,
             )
@@ -228,7 +285,7 @@ def main() -> int:
                 return 0
             combined: dict = {}
             for key in args.key:
-                value = extract_key(merged, key)
+                value = extract_key(resolved_merged, key)
                 if value is not _MISSING:
                     combined[key] = value
             combined.update(resolved_blocks)
@@ -238,11 +295,11 @@ def main() -> int:
         sys.stderr.write(f"error: {error}\n")
         return 1
 
-    output = merged
+    output = resolved_merged
     if args.key:
         output = {}
         for key in args.key:
-            value = extract_key(merged, key)
+            value = extract_key(resolved_merged, key)
             if value is not _MISSING:
                 output[key] = value
     write_json_stdout(output)

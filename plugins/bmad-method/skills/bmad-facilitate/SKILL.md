@@ -20,7 +20,7 @@ You coach the user through thinking, decisions, visuals, or deliverables for a r
 
 ## Conventions
 
-- `{project-root}` is the nearest folder holding `_bmad/`, from the working directory upward. `{skill-root}` is this skill's folder. Run named scripts as written rather than reading their source.
+- `{project-root}` is the nearest folder holding `_bmad/`, from the working directory upward (in a linked git worktree, fall back to walking up from the parent of `git rev-parse --path-format=absolute --git-common-dir`). `{skill-root}` is this skill's folder. Run named scripts as written rather than reading their source.
 - `{run}` is the run folder holding `{doc}`, its declared companions, linked pictures, and rendered view. `{doc}` is `{run}/{id}-{slug}.md`, or the exact `.md` file path an output argument names.
 - Compute `{scratch}` with `python3 -c "import hashlib,sys,tempfile,os; print(os.path.join(tempfile.gettempdir(), 'bmad-facilitate-' + hashlib.sha256(sys.argv[1].encode()).hexdigest()[:16]))" "<doc abs path>"`. It keeps merged templates and reviews out of the workspace until Close deletes it.
 - The document is the run's only persistent state. Each `##` section opens under `<!-- open -->`, which is removed when that section settles; sections settled out hold `<!-- settled out: <reason> -->` until Close removes both. Record read inputs in frontmatter `sources`.
@@ -46,7 +46,7 @@ Read only the branch your call needs, leaving later phases unloaded until reache
 
 Unless given a path or URL, list templates: `uv run "{project-root}/_bmad/scripts/list_templates.py" --libraries-of "{skill-root}" <caller libraries> "{skill-root}/assets" --project-root "{project-root}" --root "<skills folder>" --brief`, passing one `--root` per active skills folder, project folders first. It reads `{workflow.template_libraries}` first and module libraries last.
 
-Follow any `tool_sources` entry with the named tool, read GitHub sources via `gh`, and build a structure from `document-template` in `{skill-root}/assets` when asked for a new template. Report any `unreachable` library, `orphaned` extension, or unexpected `missing` path (the two default custom paths may be missing) and continue unless the requested template lived there.
+Follow any `tool_sources` entry with the named tool, read GitHub sources via `gh`, and build a structure from `document-template` in `{skill-root}/assets` when asked for a new template. Report any `unreachable` library, `orphaned` extension, or unexpected `missing` path (the default custom path may be missing) and continue unless the requested template lived there.
 
 When the user names a document kind, pick the matching template from `description` and `not_for` alone (within caller-suggested candidates when given) and name close alternatives conversationally. If nothing fits, propose a custom structure for that document type.
 
