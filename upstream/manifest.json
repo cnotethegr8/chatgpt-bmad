@@ -1,12 +1,12 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-03T03:52:41.967Z",
+  "generatedAt": "2026-12-04T05:15:40.609Z",
   "upstream": {
     "repository": "bmad-code-org/BMAD-METHOD",
     "branch": "main",
-    "sha": "6f79ae327c59d65be3ee502c0fd0fd625caa7978",
-    "committedAt": "2026-11-30T06:29:39Z",
-    "message": "chore(release): v7.1.0"
+    "sha": "c978bf8542c3f13f734dc70356266d40514c3a94",
+    "committedAt": "2026-12-04T00:54:47Z",
+    "message": "chore(release): v7.2.0"
   },
   "roots": {
     "layout": "modular",
@@ -14,7 +14,7 @@
       {
         "name": "core-tools",
         "path": "skills/core-tools",
-        "sha": "be98da71596abaac23bac9f0fdf9a9328147b325",
+        "sha": "dd4265f69f18fb50eba90cd8a390191f19ffdeb2",
         "size": 0,
         "type": "dir",
         "downloadUrl": null
@@ -22,7 +22,7 @@
       {
         "name": "creative",
         "path": "skills/creative",
-        "sha": "bcaf3939196e5a3949dc638e08a276ac065e57e1",
+        "sha": "9b4df05a8acb6037f49b4f7d951a83d7532c4e0d",
         "size": 0,
         "type": "dir",
         "downloadUrl": null
@@ -30,7 +30,7 @@
       {
         "name": "founder",
         "path": "skills/founder",
-        "sha": "c523d4dcb01569ce25df8890abe9f63577fdc57a",
+        "sha": "19d082d8db83fb91e6e5d91bbc068e6498092e21",
         "size": 0,
         "type": "dir",
         "downloadUrl": null
@@ -38,7 +38,7 @@
       {
         "name": "method",
         "path": "skills/method",
-        "sha": "fce9715e00edd41cb1ae59111a16ce009731dcf6",
+        "sha": "59e50841248fc349e1542e9dc07d81ab6a543aa7",
         "size": 0,
         "type": "dir",
         "downloadUrl": null
@@ -46,7 +46,7 @@
       {
         "name": "toolsmith",
         "path": "skills/toolsmith",
-        "sha": "5e848550b3ba1a1cb6c49177db8abf29e1393fb8",
+        "sha": "a24ea32ed033bfc933e877129183d02b85fa36d2",
         "size": 0,
         "type": "dir",
         "downloadUrl": null
@@ -56,26 +56,26 @@
       {
         "name": "bmod_utils.py",
         "path": "skills/core-tools/bmad/scripts/bmod_utils.py",
-        "sha": "f1d2c2275163eec0fc9951442775b23054530119",
-        "size": 32843,
+        "sha": "0e0f4afe7376660b80dea78be90de6067b3510f9",
+        "size": 32874,
         "type": "file",
-        "downloadUrl": "https://raw.githubusercontent.com/bmad-code-org/BMAD-METHOD/6f79ae327c59d65be3ee502c0fd0fd625caa7978/skills/core-tools/bmad/scripts/bmod_utils.py"
+        "downloadUrl": "https://raw.githubusercontent.com/bmad-code-org/BMAD-METHOD/c978bf8542c3f13f734dc70356266d40514c3a94/skills/core-tools/bmad/scripts/bmod_utils.py"
       },
       {
         "name": "config_utils.py",
         "path": "skills/core-tools/bmad/scripts/config_utils.py",
-        "sha": "57c5f6f8055620c115cf4642fbb9155eae6b60bf",
-        "size": 119721,
+        "sha": "a12d9d92bc76238a03a64141c57683f92e449025",
+        "size": 120522,
         "type": "file",
-        "downloadUrl": "https://raw.githubusercontent.com/bmad-code-org/BMAD-METHOD/6f79ae327c59d65be3ee502c0fd0fd625caa7978/skills/core-tools/bmad/scripts/config_utils.py"
+        "downloadUrl": "https://raw.githubusercontent.com/bmad-code-org/BMAD-METHOD/c978bf8542c3f13f734dc70356266d40514c3a94/skills/core-tools/bmad/scripts/config_utils.py"
       },
       {
         "name": "detect_env.py",
         "path": "skills/core-tools/bmad/scripts/detect_env.py",
-        "sha": "aa9acf1eda7f204cccd9e41a837f71f63ec3d78e",
-        "size": 49580,
+        "sha": "32e42e199e593f0a46b800606a21b984710f0398",
+        "size": 48197,
         "type": "file",
-        "downloadUrl": "https://raw.githubusercontent.com/bmad-code-org/BMAD-METHOD/6f79ae327c59d65be3ee502c0fd0fd625caa7978/skills/core-tools/bmad/scripts/detect_env.py"
+        "downloadUrl": "https://raw.githubusercontent.com/bmad-code-org/BMAD-METHOD/c978bf8542c3f13f734dc70356266d40514c3a94/skills/core-tools/bmad/scripts/detect_env.py"
       },
       {
         "name": "frontmatter.py",
@@ -83,31 +83,31 @@
         "sha": "371ce7cdd6026abf4e82a273141054c5f7351f31",
         "size": 4890,
         "type": "file",
-        "downloadUrl": "https://raw.githubusercontent.com/bmad-code-org/BMAD-METHOD/6f79ae327c59d65be3ee502c0fd0fd625caa7978/skills/core-tools/bmad/scripts/frontmatter.py"
+        "downloadUrl": "https://raw.githubusercontent.com/bmad-code-org/BMAD-METHOD/c978bf8542c3f13f734dc70356266d40514c3a94/skills/core-tools/bmad/scripts/frontmatter.py"
       },
       {
         "name": "knowledge.py",
         "path": "skills/core-tools/bmad/scripts/knowledge.py",
-        "sha": "9cc1b534b6e913c499526f01cca70769abb76b9c",
-        "size": 66977,
+        "sha": "0b61ba0e738e3ecd316f5e135da3eab9909eeebb",
+        "size": 67005,
         "type": "file",
-        "downloadUrl": "https://raw.githubusercontent.com/bmad-code-org/BMAD-METHOD/6f79ae327c59d65be3ee502c0fd0fd625caa7978/skills/core-tools/bmad/scripts/knowledge.py"
+        "downloadUrl": "https://raw.githubusercontent.com/bmad-code-org/BMAD-METHOD/c978bf8542c3f13f734dc70356266d40514c3a94/skills/core-tools/bmad/scripts/knowledge.py"
       },
       {
         "name": "list_templates.py",
         "path": "skills/core-tools/bmad/scripts/list_templates.py",
-        "sha": "f12eb251087b264abbb46b1304121339014d24bb",
-        "size": 34819,
+        "sha": "491fb82f518628b7132a9eedf3ec6b183c8d7073",
+        "size": 35111,
         "type": "file",
-        "downloadUrl": "https://raw.githubusercontent.com/bmad-code-org/BMAD-METHOD/6f79ae327c59d65be3ee502c0fd0fd625caa7978/skills/core-tools/bmad/scripts/list_templates.py"
+        "downloadUrl": "https://raw.githubusercontent.com/bmad-code-org/BMAD-METHOD/c978bf8542c3f13f734dc70356266d40514c3a94/skills/core-tools/bmad/scripts/list_templates.py"
       },
       {
         "name": "migrate_v6.py",
         "path": "skills/core-tools/bmad/scripts/migrate_v6.py",
-        "sha": "6519aa7622d3b58cc8c3d6895ada0c59688d9ac2",
-        "size": 53390,
+        "sha": "124408d36a7a2081e83cd83cd65bc145943e4dd2",
+        "size": 54555,
         "type": "file",
-        "downloadUrl": "https://raw.githubusercontent.com/bmad-code-org/BMAD-METHOD/6f79ae327c59d65be3ee502c0fd0fd625caa7978/skills/core-tools/bmad/scripts/migrate_v6.py"
+        "downloadUrl": "https://raw.githubusercontent.com/bmad-code-org/BMAD-METHOD/c978bf8542c3f13f734dc70356266d40514c3a94/skills/core-tools/bmad/scripts/migrate_v6.py"
       },
       {
         "name": "modules.py",
@@ -115,15 +115,15 @@
         "sha": "703a8a53b5dd8587405eb89cb00860270baa249e",
         "size": 24948,
         "type": "file",
-        "downloadUrl": "https://raw.githubusercontent.com/bmad-code-org/BMAD-METHOD/6f79ae327c59d65be3ee502c0fd0fd625caa7978/skills/core-tools/bmad/scripts/modules.py"
+        "downloadUrl": "https://raw.githubusercontent.com/bmad-code-org/BMAD-METHOD/c978bf8542c3f13f734dc70356266d40514c3a94/skills/core-tools/bmad/scripts/modules.py"
       },
       {
         "name": "render_skill.py",
         "path": "skills/core-tools/bmad/scripts/render_skill.py",
-        "sha": "32b36049160fb7817e473e8039fd8f1bb7582005",
-        "size": 40347,
+        "sha": "a7953be4a07cd2bef9b38e88857b53c4d43fd7ac",
+        "size": 41486,
         "type": "file",
-        "downloadUrl": "https://raw.githubusercontent.com/bmad-code-org/BMAD-METHOD/6f79ae327c59d65be3ee502c0fd0fd625caa7978/skills/core-tools/bmad/scripts/render_skill.py"
+        "downloadUrl": "https://raw.githubusercontent.com/bmad-code-org/BMAD-METHOD/c978bf8542c3f13f734dc70356266d40514c3a94/skills/core-tools/bmad/scripts/render_skill.py"
       },
       {
         "name": "resolve_config.py",
@@ -131,7 +131,7 @@
         "sha": "55d507a8d3c86b013d4cfbaca1a42d3472c081bf",
         "size": 12281,
         "type": "file",
-        "downloadUrl": "https://raw.githubusercontent.com/bmad-code-org/BMAD-METHOD/6f79ae327c59d65be3ee502c0fd0fd625caa7978/skills/core-tools/bmad/scripts/resolve_config.py"
+        "downloadUrl": "https://raw.githubusercontent.com/bmad-code-org/BMAD-METHOD/c978bf8542c3f13f734dc70356266d40514c3a94/skills/core-tools/bmad/scripts/resolve_config.py"
       },
       {
         "name": "resolve_customization.py",
@@ -139,23 +139,23 @@
         "sha": "5882320a75132a2dee912dd0cffbeff1af8a1f1d",
         "size": 7389,
         "type": "file",
-        "downloadUrl": "https://raw.githubusercontent.com/bmad-code-org/BMAD-METHOD/6f79ae327c59d65be3ee502c0fd0fd625caa7978/skills/core-tools/bmad/scripts/resolve_customization.py"
+        "downloadUrl": "https://raw.githubusercontent.com/bmad-code-org/BMAD-METHOD/c978bf8542c3f13f734dc70356266d40514c3a94/skills/core-tools/bmad/scripts/resolve_customization.py"
       },
       {
         "name": "roster.py",
         "path": "skills/core-tools/bmad/scripts/roster.py",
-        "sha": "cb432893315f5e2fd2fe5580e432038cf545d578",
-        "size": 11549,
+        "sha": "17a0daa15bb09747b7029f5f51cd7776533db78a",
+        "size": 11553,
         "type": "file",
-        "downloadUrl": "https://raw.githubusercontent.com/bmad-code-org/BMAD-METHOD/6f79ae327c59d65be3ee502c0fd0fd625caa7978/skills/core-tools/bmad/scripts/roster.py"
+        "downloadUrl": "https://raw.githubusercontent.com/bmad-code-org/BMAD-METHOD/c978bf8542c3f13f734dc70356266d40514c3a94/skills/core-tools/bmad/scripts/roster.py"
       },
       {
         "name": "setup.py",
         "path": "skills/core-tools/bmad/scripts/setup.py",
-        "sha": "91769fb9ddc9e7730aa607c2b9ad5c94712497fa",
-        "size": 114863,
+        "sha": "4c4067c4dac20ca2e3adee7f846dec85441f434c",
+        "size": 119017,
         "type": "file",
-        "downloadUrl": "https://raw.githubusercontent.com/bmad-code-org/BMAD-METHOD/6f79ae327c59d65be3ee502c0fd0fd625caa7978/skills/core-tools/bmad/scripts/setup.py"
+        "downloadUrl": "https://raw.githubusercontent.com/bmad-code-org/BMAD-METHOD/c978bf8542c3f13f734dc70356266d40514c3a94/skills/core-tools/bmad/scripts/setup.py"
       },
       {
         "name": "setup_check.py",
@@ -163,31 +163,31 @@
         "sha": "e309190bfa466abb9dd54b8b1d85a4c122199f99",
         "size": 8462,
         "type": "file",
-        "downloadUrl": "https://raw.githubusercontent.com/bmad-code-org/BMAD-METHOD/6f79ae327c59d65be3ee502c0fd0fd625caa7978/skills/core-tools/bmad/scripts/setup_check.py"
+        "downloadUrl": "https://raw.githubusercontent.com/bmad-code-org/BMAD-METHOD/c978bf8542c3f13f734dc70356266d40514c3a94/skills/core-tools/bmad/scripts/setup_check.py"
       },
       {
         "name": "stamp_release.py",
         "path": "skills/core-tools/bmad/scripts/stamp_release.py",
-        "sha": "0c70f8d496677fbfbba757cf4b084adb7952cc43",
-        "size": 5589,
+        "sha": "66307bf991e25b261164b511dc1c211487b4ab34",
+        "size": 5593,
         "type": "file",
-        "downloadUrl": "https://raw.githubusercontent.com/bmad-code-org/BMAD-METHOD/6f79ae327c59d65be3ee502c0fd0fd625caa7978/skills/core-tools/bmad/scripts/stamp_release.py"
+        "downloadUrl": "https://raw.githubusercontent.com/bmad-code-org/BMAD-METHOD/c978bf8542c3f13f734dc70356266d40514c3a94/skills/core-tools/bmad/scripts/stamp_release.py"
       },
       {
         "name": "startup_check.py",
         "path": "skills/core-tools/bmad/scripts/startup_check.py",
-        "sha": "f977b8eb6efee146b6e928f882b3173ed7681402",
-        "size": 29654,
+        "sha": "e8ff1db9e50d7b296a1759dd2c6544bbaabf893f",
+        "size": 29658,
         "type": "file",
-        "downloadUrl": "https://raw.githubusercontent.com/bmad-code-org/BMAD-METHOD/6f79ae327c59d65be3ee502c0fd0fd625caa7978/skills/core-tools/bmad/scripts/startup_check.py"
+        "downloadUrl": "https://raw.githubusercontent.com/bmad-code-org/BMAD-METHOD/c978bf8542c3f13f734dc70356266d40514c3a94/skills/core-tools/bmad/scripts/startup_check.py"
       },
       {
         "name": "validate_manifests.py",
         "path": "skills/core-tools/bmad/scripts/validate_manifests.py",
-        "sha": "76748500116fd2c643864d8d2a1844142d6ab2bc",
-        "size": 38113,
+        "sha": "61f96cbcc55d9323d2ed83826e4b7040f285d63f",
+        "size": 38133,
         "type": "file",
-        "downloadUrl": "https://raw.githubusercontent.com/bmad-code-org/BMAD-METHOD/6f79ae327c59d65be3ee502c0fd0fd625caa7978/skills/core-tools/bmad/scripts/validate_manifests.py"
+        "downloadUrl": "https://raw.githubusercontent.com/bmad-code-org/BMAD-METHOD/c978bf8542c3f13f734dc70356266d40514c3a94/skills/core-tools/bmad/scripts/validate_manifests.py"
       }
     ]
   }

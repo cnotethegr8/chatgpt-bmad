@@ -60,7 +60,7 @@ def default_roots(project_root: Path) -> list[Path]:
 
 def load_toml(path: Path) -> tuple[dict | None, str | None]:
     try:
-        return tomllib.loads(path.read_text(encoding="utf-8")), None
+        return tomllib.loads(path.read_text(encoding="utf-8-sig")), None
     except OSError as error:
         return None, f"unreadable: {error.strerror or error}"
     except (UnicodeDecodeError, tomllib.TOMLDecodeError) as error:
@@ -189,4 +189,7 @@ def main(argv: list[str] | None = None) -> int:
 
 
 if __name__ == "__main__":
+    if sys.platform == "win32":
+        sys.stdout.reconfigure(encoding="utf-8", errors=getattr(sys.stdout, "errors", None) or "strict")
+        sys.stderr.reconfigure(encoding="utf-8", errors=getattr(sys.stderr, "errors", None) or "strict")
     sys.exit(main())

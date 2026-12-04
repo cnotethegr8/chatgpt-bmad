@@ -293,7 +293,7 @@ def run_case(
                 stage_skill(companion, cwd, skills_subdir)
 
     if harness is None:
-        (case_dir / "prompt.txt").write_text(prompt, encoding="utf-8")
+        (case_dir / "prompt.txt").write_text(prompt, encoding="utf-8", newline="\n")
         try:
             stage(case_dir / "cwd")
         except ValueError as e:
@@ -556,4 +556,7 @@ def main(argv: list[str] | None = None) -> int:
 
 
 if __name__ == "__main__":
+    if sys.platform == "win32":
+        sys.stdout.reconfigure(encoding="utf-8", errors=getattr(sys.stdout, "errors", None) or "strict")
+        sys.stderr.reconfigure(encoding="utf-8", errors=getattr(sys.stderr, "errors", None) or "strict")
     sys.exit(main())

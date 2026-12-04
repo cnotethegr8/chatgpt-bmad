@@ -111,7 +111,9 @@ def scalar(meta: dict, key: str, default: str | None = "") -> str | None:
 
 
 def run_gh(args: list[str]) -> str:
-    return subprocess.run(["gh", "api", *args], capture_output=True, text=True, check=True, timeout=TIMEOUT).stdout
+    return subprocess.run(
+        ["gh", "api", *args], capture_output=True, text=True, encoding="utf-8", check=True, timeout=TIMEOUT
+    ).stdout
 
 
 def fetch_url(url: str) -> str:
@@ -209,7 +211,7 @@ def module_libraries(roots: list[str], folder_name: str = MODULE_FOLDER) -> list
         # A source checkout may group a module's skills in a folder of their own, such as `skills/founder/`.
         for folder in sorted(base.glob(f"*/{folder_name}")) + sorted(base.glob(f"*/*/{folder_name}")):
             try:
-                record = tomllib.loads((folder.parent / "bmod.toml").read_text(encoding="utf-8"))
+                record = tomllib.loads((folder.parent / "bmod.toml").read_text(encoding="utf-8-sig"))
             except (OSError, ValueError):
                 continue
             if "bmod" in record:
@@ -714,7 +716,7 @@ def main(argv: list[str]) -> int:
                 print(json.dumps({"error": f"cannot merge `{args.template}`: {e}"}, indent=2))
                 return 1
             out.parent.mkdir(parents=True, exist_ok=True)
-            out.write_text(text, encoding="utf-8")
+            out.write_text(text, encoding="utf-8", newline="\n")
             result["merged"] = str(out)
     for template in result["templates"]:
         for key in [k for k in template if k.startswith("_")]:
@@ -728,4 +730,7 @@ def main(argv: list[str]) -> int:
 
 
 if __name__ == "__main__":
+    if sys.platform == "win32":
+        sys.stdout.reconfigure(encoding="utf-8", errors=getattr(sys.stdout, "errors", None) or "strict")
+        sys.stderr.reconfigure(encoding="utf-8", errors=getattr(sys.stderr, "errors", None) or "strict")
     sys.exit(main(sys.argv[1:]))

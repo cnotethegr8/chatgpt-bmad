@@ -132,6 +132,7 @@ def stage_all(skills_dir: Path, skills: dict[str, str]) -> dict[str, str]:
             frontmatter.dump({"name": name, "description": description}) + "\n"
             f"Reply with only the exact token `{token}` and stop.\n",
             encoding="utf-8",
+            newline="\n",
         )
     return canaries
 
@@ -325,4 +326,7 @@ def main(argv: list[str] | None = None) -> int:
 
 
 if __name__ == "__main__":
+    if sys.platform == "win32":
+        sys.stdout.reconfigure(encoding="utf-8", errors=getattr(sys.stdout, "errors", None) or "strict")
+        sys.stderr.reconfigure(encoding="utf-8", errors=getattr(sys.stderr, "errors", None) or "strict")
     sys.exit(main())
